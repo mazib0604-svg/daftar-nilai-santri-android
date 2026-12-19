@@ -6,6 +6,11 @@
     "orientation": "portrait",
     "android": {
       "package": "id.ib.daftar.nilaisantri"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d960e6bc-7ce7-402a-b462-d56e3f787a1d"
+      }
     }
   }
 }
