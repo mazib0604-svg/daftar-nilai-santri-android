@@ -25,6 +25,40 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState(null);
   const [screen, setScreen] = useState('dashboard');
+  const [authChecking, setAuthChecking] = useState(true);
+
+useEffect(() => {
+  let isMounted = true;
+
+  const checkSession = async () => {
+    const { data, error } = await supabase.auth.getSession();
+
+    if (!isMounted) return;
+
+    if (error) {
+      Alert.alert('Gagal Memeriksa Login', error.message);
+    }
+
+    setUser(data.session?.user ?? null);
+    setAuthChecking(false);
+  };
+
+  checkSession();
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (isMounted) {
+      setUser(session?.user ?? null);
+      setAuthChecking(false);
+    }
+  });
+
+  return () => {
+    isMounted = false;
+    subscription.unsubscribe();
+  };
+}, []);
 
   // DATA SANTRI
   const [students, setStudents] = useState([]);
