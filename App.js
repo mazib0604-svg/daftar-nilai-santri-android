@@ -19,27 +19,39 @@ export default function App() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={styles.screen}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#101010" />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="#101010"
+      />
 
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.logo}>DSN</Text>
-        <Text style={styles.title}>DAFTAR NILAI SANTRI</Text>
+
+        <Text style={styles.title}>
+          DAFTAR NILAI SANTRI
+        </Text>
+
         <Text style={styles.subtitle}>
           Sistem Informasi Penilaian Santri
         </Text>
 
         <View style={styles.card}>
-          <Text style={styles.heading}>Selamat Datang</Text>
+          <Text style={styles.heading}>
+            Selamat Datang
+          </Text>
 
           <Text style={styles.label}>Email</Text>
+
           <TextInput
             style={styles.input}
             placeholder="Masukkan email"
@@ -48,9 +60,11 @@ export default function App() {
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
+            returnKeyType="next"
           />
 
           <Text style={styles.label}>Password</Text>
+
           <TextInput
             style={styles.input}
             placeholder="Masukkan password"
@@ -58,6 +72,7 @@ export default function App() {
             secureTextEntry
             value={password}
             onChangeText={setPassword}
+            returnKeyType="done"
           />
 
           <TouchableOpacity
@@ -82,22 +97,29 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: '#101010'
   },
+
+  container: {
+    flex: 1
+  },
+
   content: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
     paddingVertical: 35
   },
+
   logo: {
     color: '#D6B45A',
     fontSize: 38,
     fontWeight: 'bold',
     textAlign: 'center'
   },
+
   title: {
     color: '#D6B45A',
     fontSize: 20,
@@ -105,27 +127,32 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 10
   },
+
   subtitle: {
     color: '#aaa',
     textAlign: 'center',
     marginTop: 8,
     marginBottom: 35
   },
+
   card: {
     backgroundColor: '#1c1c1c',
     padding: 22,
     borderRadius: 16
   },
+
   heading: {
     color: '#fff',
     fontSize: 20,
     fontWeight: 'bold',
     marginBottom: 22
   },
+
   label: {
     color: '#D6B45A',
     marginBottom: 8
   },
+
   input: {
     backgroundColor: '#292929',
     color: '#fff',
@@ -133,6 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 18
   },
+
   button: {
     backgroundColor: '#D6B45A',
     padding: 15,
@@ -140,10 +168,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 8
   },
+
   buttonText: {
     color: '#101010',
     fontWeight: 'bold'
   },
+
   footer: {
     color: '#777',
     textAlign: 'center',
