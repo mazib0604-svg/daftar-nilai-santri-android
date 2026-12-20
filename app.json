@@ -5,8 +5,13 @@
     "slug": "daftar-nilai-santri-android",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./icon.png",
     "android": {
-      "package": "id.ib.daftar.nilaisantri"
+      "package": "id.ib.daftar.nilaisantri",
+      "adaptiveIcon": {
+        "foregroundImage": "./adaptive-icon.png",
+        "backgroundColor": "#064E35"
+      }
     },
     "extra": {
       "eas": {
