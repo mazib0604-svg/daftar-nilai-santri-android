@@ -180,6 +180,50 @@ useEffect(() => {
       setLoadingClasses(false);
     }
   };
+  const addClass = async () => {
+  const className = newClassName.trim();
+
+  if (!className) {
+    Alert.alert('Perhatian', 'Nama kelas harus diisi.');
+    return;
+  }
+
+  try {
+    setSavingClass(true);
+    Keyboard.dismiss();
+
+    // Periksa apakah nama kelas sudah tersedia
+    const { data: existingClass, error: checkError } = await supabase
+      .from('classes')
+      .select('id, name')
+      .ilike('name', className);
+
+    if (checkError) throw checkError;
+
+    if (existingClass && existingClass.length > 0) {
+      Alert.alert('Informasi', 'Kelas tersebut sudah tersedia.');
+      return;
+    }
+
+    // Simpan kelas baru ke Supabase
+    const { error } = await supabase
+      .from('classes')
+      .insert({ name: className });
+
+    if (error) throw error;
+
+    setNewClassName('');
+    setShowAddClassForm(false);
+
+    await fetchClasses();
+
+    Alert.alert('Berhasil', 'Kelas baru berhasil ditambahkan.');
+  } catch (error) {
+    Alert.alert('Gagal Menambahkan Kelas', error.message);
+  } finally {
+    setSavingClass(false);
+  }
+};
 
   // SANTRI
   const fetchStudents = async () => {
