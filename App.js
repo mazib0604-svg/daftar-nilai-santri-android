@@ -28,6 +28,77 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
 
 useEffect(() => {
+  const backAction = () => {
+    // Jika keyboard terbuka, biarkan Android menutup keyboard
+    if (Keyboard.isVisible()) {
+      return false;
+    }
+
+    // Tutup dropdown terlebih dahulu
+    if (inputDropdown) {
+      setInputDropdown('');
+      return true;
+    }
+
+    if (recapDropdown) {
+      setRecapDropdown('');
+      return true;
+    }
+
+    if (showClassOptions) {
+      setShowClassOptions(false);
+      return true;
+    }
+
+    if (showTeacherClassOptions) {
+      setShowTeacherClassOptions(false);
+      return true;
+    }
+
+    // Jika berada di halaman login
+    if (!user) {
+      return true;
+    }
+
+    // Jika berada di halaman selain dashboard
+    if (screen !== 'dashboard') {
+      setScreen('dashboard');
+      return true;
+    }
+
+    // Jika berada di dashboard, konfirmasi keluar
+    Alert.alert(
+      'Keluar Aplikasi',
+      'Apakah kamu yakin ingin keluar dari aplikasi?',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Keluar',
+          style: 'destructive',
+          onPress: () => BackHandler.exitApp()
+        }
+      ]
+    );
+
+    return true;
+  };
+
+  const backHandler = BackHandler.addEventListener(
+    'hardwareBackPress',
+    backAction
+  );
+
+  return () => backHandler.remove();
+}, [
+  screen,
+  user,
+  inputDropdown,
+  recapDropdown,
+  showClassOptions,
+  showTeacherClassOptions
+]);
+
+useEffect(() => {
   let isMounted = true;
 
   const checkSession = async () => {
