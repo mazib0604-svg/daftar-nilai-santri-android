@@ -72,6 +72,9 @@ useEffect(() => {
   const [studentNumber, setStudentNumber] = useState('');
   const [selectedClassId, setSelectedClassId] = useState('');
   const [editingStudentId, setEditingStudentId] = useState(null);
+  const [showAddClassForm, setShowAddClassForm] = useState(false);
+  const [newClassName, setNewClassName] = useState('');
+  const [savingClass, setSavingClass] = useState(false);
 
   // PENGATURAN
   const [settingType, setSettingType] = useState('');
