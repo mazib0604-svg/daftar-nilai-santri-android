@@ -1,9 +1,11 @@
+
 {
   "expo": {
     "name": "Daftar Nilai Santri",
     "slug": "daftar-nilai-santri-android",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon-new.png",
     "android": {
       "package": "id.ib.daftar.nilaisantri"
     },
