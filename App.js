@@ -950,8 +950,25 @@ useEffect(() => {
     );
   };
 
-  // LOGIN SCREEN
-  if (!user) {
+// MEMERIKSA SESI LOGIN
+if (authChecking) {
+  return (
+    <View style={{
+      flex: 1,
+      backgroundColor: '#101010',
+      justifyContent: 'center',
+      alignItems: 'center'
+    }}>
+      <ActivityIndicator size="large" color="#D6B45A" />
+      <Text style={{ color: '#D6B45A', marginTop: 15 }}>
+        Memeriksa sesi login...
+      </Text>
+    </View>
+  );
+}
+
+// LOGIN SCREEN
+if (!user) {
     return (
       <KeyboardAvoidingView style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
