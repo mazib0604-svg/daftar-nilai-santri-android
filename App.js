@@ -39,6 +39,21 @@ export default function App() {
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [showSettingForm, setShowSettingForm] = useState(false);
 
+  // INPUT NILAI
+  const [inputSubjects, setInputSubjects] = useState([]);
+  const [inputTypes, setInputTypes] = useState([]);
+  const [inputClassId, setInputClassId] = useState('');
+  const [inputSubjectId, setInputSubjectId] = useState('');
+  const [inputAssessmentType, setInputAssessmentType] = useState('');
+  const [academicYear, setAcademicYear] = useState('2026/2027');
+  const [semester, setSemester] = useState('Ganjil');
+  const [inputStudents, setInputStudents] = useState([]);
+  const [scores, setScores] = useState({});
+  const [existingGrades, setExistingGrades] = useState({});
+  const [inputDropdown, setInputDropdown] = useState('');
+  const [loadingInput, setLoadingInput] = useState(false);
+  const [savingGrades, setSavingGrades] = useState(false);
+
   // LOGIN
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -251,7 +266,7 @@ export default function App() {
     );
   });
 
-  // PENGATURAN MATA PELAJARAN DAN JENIS PENILAIAN
+  // PENGATURAN
   const openSettings = () => {
     setScreen('settings');
     setSettingType('');
@@ -297,13 +312,14 @@ export default function App() {
 
     const table = settingType === 'subjects'
       ? 'subjects' : 'assessment_types';
+    const wasEditing = !!editingSettingId;
 
     try {
       setLoadingSettings(true);
       Keyboard.dismiss();
 
       let result;
-      if (editingSettingId) {
+      if (wasEditing) {
         result = await supabase.from(table)
           .update({ name: settingName.trim() })
           .eq('id', editingSettingId);
@@ -317,9 +333,7 @@ export default function App() {
       resetSettingForm();
       await fetchSettings(settingType);
       Alert.alert('Berhasil',
-        editingSettingId
-          ? 'Data berhasil diperbarui.'
-          : 'Data berhasil ditambahkan.'
+        wasEditing ? 'Data berhasil diperbarui.' : 'Data berhasil ditambahkan.'
       );
     } catch (error) {
       Alert.alert('Gagal Menyimpan', error.message);
@@ -362,6 +376,276 @@ export default function App() {
       ]
     );
   };
+
+  // =========================
+  // INPUT NILAI
+  // =========================
+
+  const openInput = async () => {
+    setScreen('input');
+    setInputClassId('');
+    setInputSubjectId('');
+    setInputAssessmentType('');
+    setInputStudents([]);
+    setScores({});
+    setExistingGrades({});
+    setInputDropdown('');
+
+    try {
+      setLoadingInput(true);
+
+      const [classResult, subjectResult, typeResult] = await Promise.all([
+        supabase.from('classes').select('id, name').order('name'),
+        supabase.from('subjects').select('id, name').order('name'),
+        supabase.from('assessment_types').select('id, name').order('name')
+      ]);
+
+      if (classResult.error) throw classResult.error;
+      if (subjectResult.error) throw subjectResult.error;
+      if (typeResult.error) throw typeResult.error;
+
+      setClasses(classResult.data || []);
+      setInputSubjects(subjectResult.data || []);
+      setInputTypes(typeResult.data || []);
+    } catch (error) {
+      Alert.alert('Gagal Memuat Data Input Nilai', error.message);
+    } finally {
+      setLoadingInput(false);
+    }
+  };
+
+  const loadInputStudents = async (
+    classId,
+    subjectId,
+    assessmentType,
+    year,
+    semesterValue
+  ) => {
+    if (!classId) {
+      setInputStudents([]);
+      setScores({});
+      setExistingGrades({});
+      return;
+    }
+
+    try {
+      setLoadingInput(true);
+
+      const { data: studentData, error: studentError } = await supabase
+        .from('students')
+        .select('id, name, student_number, class_id')
+        .eq('class_id', classId)
+        .order('name');
+
+      if (studentError) throw studentError;
+
+      setInputStudents(studentData || []);
+
+      if (
+        !subjectId || !assessmentType ||
+        !year.trim() || !semesterValue
+      ) {
+        setScores({});
+        setExistingGrades({});
+        return;
+      }
+
+      const { data: gradeData, error: gradeError } = await supabase
+        .from('grades')
+        .select('id, student_id, score')
+        .eq('class_id', classId)
+        .eq('subject_id', subjectId)
+        .eq('assessment_type', assessmentType)
+        .eq('academic_year', year.trim())
+        .eq('semester', semesterValue);
+
+      if (gradeError) throw gradeError;
+
+      const gradeMap = {};
+      const scoreMap = {};
+
+      (gradeData || []).forEach(item => {
+        gradeMap[String(item.student_id)] = item;
+        scoreMap[String(item.student_id)] =
+          item.score === null ? '' : String(item.score);
+      });
+
+      setExistingGrades(gradeMap);
+      setScores(scoreMap);
+    } catch (error) {
+      Alert.alert('Gagal Memuat Santri atau Nilai', error.message);
+    } finally {
+      setLoadingInput(false);
+    }
+  };
+
+  const changeInputSelection = async (field, value) => {
+    setInputDropdown('');
+
+    const nextClass = field === 'class'
+      ? value : inputClassId;
+    const nextSubject = field === 'subject'
+      ? value : inputSubjectId;
+    const nextType = field === 'type'
+      ? value : inputAssessmentType;
+    const nextYear = field === 'year'
+      ? value : academicYear;
+    const nextSemester = field === 'semester'
+      ? value : semester;
+
+    if (field === 'class') setInputClassId(value);
+    if (field === 'subject') setInputSubjectId(value);
+    if (field === 'type') setInputAssessmentType(value);
+    if (field === 'year') setAcademicYear(value);
+    if (field === 'semester') setSemester(value);
+
+    await loadInputStudents(
+      nextClass,
+      nextSubject,
+      nextType,
+      nextYear,
+      nextSemester
+    );
+  };
+
+  const saveGrades = async () => {
+    if (
+      !inputClassId || !inputSubjectId ||
+      !inputAssessmentType || !academicYear.trim() || !semester
+    ) {
+      Alert.alert('Perhatian', 'Lengkapi kelas, mata pelajaran, jenis penilaian, tahun ajaran, dan semester.');
+      return;
+    }
+
+    if (inputStudents.length === 0) {
+      Alert.alert('Perhatian', 'Tidak ada santri pada kelas ini.');
+      return;
+    }
+
+    const entries = inputStudents.filter(student =>
+      scores[String(student.id)] !== undefined &&
+      String(scores[String(student.id)]).trim() !== ''
+    );
+
+    if (entries.length === 0) {
+      Alert.alert('Perhatian', 'Masukkan minimal satu nilai santri.');
+      return;
+    }
+
+    for (const student of entries) {
+      const value = Number(scores[String(student.id)]);
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        Alert.alert(
+          'Nilai Tidak Valid',
+          `Nilai ${student.name} harus berupa angka antara 0 sampai 100.`
+        );
+        return;
+      }
+    }
+
+    Alert.alert(
+      'Simpan Nilai',
+      `Simpan nilai untuk ${entries.length} santri?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Simpan',
+          onPress: async () => {
+            try {
+              setSavingGrades(true);
+              Keyboard.dismiss();
+
+              for (const student of entries) {
+                const studentId = String(student.id);
+                const gradeValue = Number(scores[studentId]);
+                const existing = existingGrades[studentId];
+
+                let result;
+
+                if (existing) {
+                  result = await supabase
+                    .from('grades')
+                    .update({ score: gradeValue })
+                    .eq('id', existing.id);
+                } else {
+                  result = await supabase
+                    .from('grades')
+                    .insert({
+                      student_id: student.id,
+                      subject_id: inputSubjectId,
+                      class_id: inputClassId,
+                      academic_year: academicYear.trim(),
+                      semester: semester,
+                      assessment_type: inputAssessmentType,
+                      score: gradeValue,
+                      created_by: user.id
+                    });
+                }
+
+                if (result.error) throw result.error;
+              }
+
+              await loadInputStudents(
+                inputClassId,
+                inputSubjectId,
+                inputAssessmentType,
+                academicYear,
+                semester
+              );
+
+              Alert.alert('Berhasil', 'Nilai santri berhasil disimpan.');
+            } catch (error) {
+              Alert.alert('Gagal Menyimpan Nilai', error.message);
+            } finally {
+              setSavingGrades(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const getSelectedName = (list, id) => {
+    const found = list.find(item => String(item.id) === String(id));
+    return found ? found.name : '';
+  };
+
+  const renderInputDropdown = (field, label, value, options, valueKey) => (
+    <View style={styles.inputSelectWrap}>
+      <Text style={styles.label}>{label}</Text>
+      <TouchableOpacity
+        style={styles.dropdown}
+        onPress={() => setInputDropdown(
+          inputDropdown === field ? '' : field
+        )}
+      >
+        <Text style={styles.dropdownText}>
+          {value || `Pilih ${label.toLowerCase()}`}
+        </Text>
+        <Text style={styles.dropdownArrow}>
+          {inputDropdown === field ? '▲' : '▼'}
+        </Text>
+      </TouchableOpacity>
+
+      {inputDropdown === field && (
+        <View style={styles.dropdownList}>
+          {options.length === 0 ? (
+            <Text style={styles.noClassText}>Belum ada data.</Text>
+          ) : options.map((item, index) => (
+            <TouchableOpacity
+              key={String(item[valueKey]) + '-' + index}
+              style={styles.dropdownOption}
+              onPress={() => changeInputSelection(field, item[valueKey])}
+            >
+              <Text style={styles.dropdownOptionText}>
+                {item.label || item.name}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
 
   // LOGIN SCREEN
   if (!user) {
@@ -625,6 +909,149 @@ export default function App() {
     );
   }
 
+  // HALAMAN INPUT NILAI
+  if (screen === 'input') {
+    const classOptions = classes.map(item => ({
+      ...item, label: item.name, value: item.id
+    }));
+    const subjectOptions = inputSubjects.map(item => ({
+      ...item, label: item.name, value: item.id
+    }));
+    const typeOptions = inputTypes.map(item => ({
+      ...item, label: item.name, value: item.name
+    }));
+    const semesterOptions = [
+      { label: 'Ganjil', value: 'Ganjil' },
+      { label: 'Genap', value: 'Genap' }
+    ];
+
+    return (
+      <View style={styles.screen}>
+        <StatusBar barStyle="light-content" backgroundColor="#101010" />
+        <ScrollView
+          contentContainerStyle={styles.pageContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <TouchableOpacity onPress={() => setScreen('dashboard')}>
+            <Text style={styles.backText}>‹ KEMBALI KE DASHBOARD</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.pageTitle}>INPUT NILAI</Text>
+          <Text style={styles.pageSubtitle}>
+            Masukkan nilai santri berdasarkan kelas dan mata pelajaran
+          </Text>
+
+          {loadingInput && inputStudents.length === 0 &&
+            <ActivityIndicator color="#D6B45A" size="large" />
+          }
+
+          <View style={styles.card}>
+            <Text style={styles.heading}>Informasi Penilaian</Text>
+
+            {renderInputDropdown(
+              'class', 'Kelas',
+              getSelectedName(classes, inputClassId),
+              classOptions, 'value'
+            )}
+
+            {renderInputDropdown(
+              'subject', 'Mata Pelajaran',
+              getSelectedName(inputSubjects, inputSubjectId),
+              subjectOptions, 'value'
+            )}
+
+            {renderInputDropdown(
+              'type', 'Jenis Penilaian',
+              inputAssessmentType,
+              typeOptions, 'value'
+            )}
+
+            <Text style={styles.label}>Tahun Ajaran</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Contoh: 2026/2027"
+              placeholderTextColor="#888"
+              value={academicYear}
+              onChangeText={value => changeInputSelection('year', value)}
+            />
+
+            {renderInputDropdown(
+              'semester', 'Semester',
+              semester,
+              semesterOptions, 'value'
+            )}
+          </View>
+
+          <Text style={styles.sectionTitle}>DAFTAR NILAI SANTRI</Text>
+
+          {!inputClassId ? (
+            <Text style={styles.emptyText}>
+              Pilih kelas terlebih dahulu.
+            </Text>
+          ) : !inputSubjectId || !inputAssessmentType ? (
+            <Text style={styles.emptyText}>
+              Lengkapi mata pelajaran dan jenis penilaian untuk mulai mengisi nilai.
+            </Text>
+          ) : loadingInput ? (
+            <ActivityIndicator color="#D6B45A" size="large" />
+          ) : inputStudents.length === 0 ? (
+            <Text style={styles.emptyText}>
+              Belum ada santri pada kelas ini.
+            </Text>
+          ) : (
+            <>
+              {inputStudents.map((student, index) => (
+                <View style={styles.gradeCard} key={String(student.id)}>
+                  <View style={styles.gradeStudentInfo}>
+                    <Text style={styles.gradeNumber}>{index + 1}.</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.studentName}>{student.name}</Text>
+                      <Text style={styles.studentInfo}>
+                        NIS: {student.student_number || '-'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.label}>Nilai (0–100)</Text>
+                  <TextInput
+                    style={styles.scoreInput}
+                    placeholder="Masukkan nilai"
+                    placeholderTextColor="#888"
+                    keyboardType="decimal-pad"
+                    value={scores[String(student.id)] || ''}
+                    onChangeText={value => setScores(previous => ({
+                      ...previous,
+                      [String(student.id)]: value
+                    }))}
+                  />
+
+                  {existingGrades[String(student.id)] && (
+                    <Text style={styles.savedLabel}>
+                      Nilai sebelumnya tersimpan
+                    </Text>
+                  )}
+                </View>
+              ))}
+
+              <TouchableOpacity
+                style={styles.button}
+                onPress={saveGrades}
+                disabled={savingGrades}
+              >
+                {savingGrades
+                  ? <ActivityIndicator color="#101010" />
+                  : <Text style={styles.buttonText}>SIMPAN SEMUA NILAI</Text>
+                }
+              </TouchableOpacity>
+            </>
+          )}
+
+          <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
+        </ScrollView>
+      </View>
+    );
+  }
+
   // DASHBOARD
   return (
     <View style={styles.screen}>
@@ -642,11 +1069,13 @@ export default function App() {
             <Text style={styles.logoutText}>KELUAR</Text>
           </TouchableOpacity>
         </View>
+
         <View style={styles.welcomeCard}>
           <Text style={styles.welcomeTitle}>Selamat Datang</Text>
           <Text style={styles.welcomeName}>Pengguna</Text>
           <Text style={styles.welcomeEmail}>{user.email}</Text>
         </View>
+
         <Text style={styles.sectionTitle}>MENU UTAMA</Text>
         <View style={styles.menuGrid}>
           <TouchableOpacity style={styles.menuCard}
@@ -655,13 +1084,14 @@ export default function App() {
             <Text style={styles.menuTitle}>Data Santri</Text>
             <Text style={styles.menuDescription}>Kelola data santri</Text>
           </TouchableOpacity>
+
           <TouchableOpacity style={styles.menuCard}
-            onPress={() => Alert.alert('Input Nilai',
-              'Akan kita buat pada tahap berikutnya.')}>
+            onPress={openInput}>
             <Text style={styles.menuIcon}>✎</Text>
             <Text style={styles.menuTitle}>Input Nilai</Text>
             <Text style={styles.menuDescription}>Masukkan nilai santri</Text>
           </TouchableOpacity>
+
           <TouchableOpacity style={styles.menuCard}
             onPress={() => Alert.alert('Rekap Nilai',
               'Akan kita buat pada tahap berikutnya.')}>
@@ -669,6 +1099,7 @@ export default function App() {
             <Text style={styles.menuTitle}>Rekap Nilai</Text>
             <Text style={styles.menuDescription}>Lihat hasil penilaian</Text>
           </TouchableOpacity>
+
           <TouchableOpacity style={styles.menuCard}
             onPress={openSettings}>
             <Text style={styles.menuIcon}>⚙</Text>
@@ -676,6 +1107,7 @@ export default function App() {
             <Text style={styles.menuDescription}>Pengaturan aplikasi</Text>
           </TouchableOpacity>
         </View>
+
         <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
       </ScrollView>
     </View>
@@ -721,7 +1153,6 @@ const styles = StyleSheet.create({
     marginTop: 10, marginBottom: 20
   },
   buttonText: { color: '#101010', fontWeight: 'bold' },
-  disabledButton: { opacity: 0.6 },
   dropdown: {
     backgroundColor: '#292929', padding: 15,
     borderRadius: 8, marginBottom: 12,
@@ -827,5 +1258,28 @@ const styles = StyleSheet.create({
   footer: {
     color: '#777', textAlign: 'center',
     marginTop: 35, marginBottom: 15, fontSize: 11
+  },
+  inputSelectWrap: { marginBottom: 5 },
+  gradeCard: {
+    backgroundColor: '#242424', padding: 16,
+    borderRadius: 10, marginBottom: 12,
+    borderWidth: 1, borderColor: '#333'
+  },
+  gradeStudentInfo: {
+    flexDirection: 'row', alignItems: 'center',
+    marginBottom: 15
+  },
+  gradeNumber: {
+    color: '#D6B45A', fontWeight: 'bold',
+    fontSize: 16, marginRight: 10
+  },
+  scoreInput: {
+    backgroundColor: '#292929', color: '#fff',
+    padding: 13, borderRadius: 8,
+    borderWidth: 1, borderColor: '#444',
+    fontSize: 16
+  },
+  savedLabel: {
+    color: '#D6B45A', fontSize: 11, marginTop: 8
   }
 });
