@@ -9,7 +9,14 @@ import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = 'https://hwbbtmdpvbzxpxbtlhzy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_GVYR-yPgJPEH9RPUznu0_Q_BKxsyMmZ';
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: {
+    storage: AsyncStorage,
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
+  },
+});
 
 export default function App() {
   const [email, setEmail] = useState('');
