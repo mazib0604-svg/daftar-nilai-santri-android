@@ -1239,6 +1239,50 @@ if (!user) {
           <Text style={styles.pageTitle}>DATA SANTRI</Text>
           <Text style={styles.pageSubtitle}>Pengelolaan data santri</Text>
 
+            {/* PENGELOLAAN KELAS */}
+<View style={styles.card}>
+  <Text style={styles.heading}>PENGELOLAAN KELAS</Text>
+
+  <TouchableOpacity
+    style={styles.button}
+    onPress={() => setShowAddClassForm(!showAddClassForm)}
+  >
+    <Text style={styles.buttonText}>
+      {showAddClassForm ? 'TUTUP FORM KELAS' : '+ TAMBAH KELAS'}
+    </Text>
+  </TouchableOpacity>
+
+  {showAddClassForm && (
+    <>
+      <Text style={styles.label}>Nama Kelas Baru</Text>
+
+      <TextInput
+        style={styles.input}
+        placeholder="Contoh: Kelas 1"
+        placeholderTextColor="#888"
+        value={newClassName}
+        onChangeText={setNewClassName}
+      />
+
+      <TouchableOpacity
+        style={styles.button}
+        onPress={addClass}
+        disabled={savingClass}
+      >
+        {savingClass ? (
+          <ActivityIndicator color="#101010" />
+        ) : (
+          <Text style={styles.buttonText}>SIMPAN KELAS</Text>
+        )}
+      </TouchableOpacity>
+    </>
+  )}
+
+  <Text style={styles.studentInfo}>
+    Kelas yang ditambahkan dapat digunakan oleh semua guru.
+  </Text>
+</View>
+
           <TouchableOpacity style={styles.button}
             onPress={showForm ? resetStudentForm : openAddForm}>
             <Text style={styles.buttonText}>
