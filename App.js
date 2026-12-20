@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   StatusBar, Alert, ScrollView, KeyboardAvoidingView,
-  Platform, ActivityIndicator, Keyboard
+  Platform, ActivityIndicator, Keyboard, BackHandler
 } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
