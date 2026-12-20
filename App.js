@@ -6,6 +6,7 @@ import {
   Platform, ActivityIndicator, Keyboard
 } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SUPABASE_URL = 'https://hwbbtmdpvbzxpxbtlhzy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_GVYR-yPgJPEH9RPUznu0_Q_BKxsyMmZ';
