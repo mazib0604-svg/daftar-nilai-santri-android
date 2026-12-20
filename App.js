@@ -66,6 +66,15 @@ export default function App() {
   const [recapDropdown, setRecapDropdown] = useState('');
   const [loadingRecap, setLoadingRecap] = useState(false);
 
+  // GURU & KELAS
+  const [teachers, setTeachers] = useState([]);
+  const [teacherAssignments, setTeacherAssignments] = useState([]);
+  const [selectedTeacher, setSelectedTeacher] = useState(null);
+  const [teacherClassId, setTeacherClassId] = useState('');
+  const [showTeacherClassOptions, setShowTeacherClassOptions] = useState(false);
+  const [loadingTeachers, setLoadingTeachers] = useState(false);
+  const [savingTeacherClass, setSavingTeacherClass] = useState(false);
+
   // LOGIN
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -753,13 +762,150 @@ export default function App() {
             </TouchableOpacity>
           ))}
         </View>
-      )}
+      ))}
     </View>
   );
 
   const getSelectedName = (list, id) => {
     const found = list.find(item => String(item.id) === String(id));
     return found ? found.name : '';
+  };
+
+  // GURU & KELAS
+  const openTeachers = async () => {
+    setScreen('teachers');
+    setSelectedTeacher(null);
+    setTeacherAssignments([]);
+    setTeacherClassId('');
+    setShowTeacherClassOptions(false);
+
+    await Promise.all([fetchTeachers(), fetchClasses()]);
+  };
+
+  const fetchTeachers = async () => {
+    try {
+      setLoadingTeachers(true);
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, full_name, role, status')
+        .in('role', ['guru', 'teacher'])
+        .order('full_name');
+
+      if (error) throw error;
+      setTeachers(data || []);
+    } catch (error) {
+      Alert.alert('Gagal Memuat Guru', error.message);
+    } finally {
+      setLoadingTeachers(false);
+    }
+  };
+
+  const openTeacherDetail = async teacher => {
+    setSelectedTeacher(teacher);
+    setTeacherClassId('');
+    setShowTeacherClassOptions(false);
+    await fetchTeacherAssignments(teacher.id);
+  };
+
+  const fetchTeacherAssignments = async teacherId => {
+    try {
+      setLoadingTeachers(true);
+      const { data, error } = await supabase
+        .from('teacher_classes')
+        .select('id, teacher_id, class_id')
+        .eq('teacher_id', teacherId);
+
+      if (error) throw error;
+      setTeacherAssignments(data || []);
+    } catch (error) {
+      Alert.alert('Gagal Memuat Penugasan', error.message);
+    } finally {
+      setLoadingTeachers(false);
+    }
+  };
+
+  const addTeacherClass = async () => {
+    if (!selectedTeacher || !teacherClassId) {
+      Alert.alert('Perhatian', 'Pilih kelas terlebih dahulu.');
+      return;
+    }
+
+    const alreadyAssigned = teacherAssignments.some(
+      item => String(item.class_id) === String(teacherClassId)
+    );
+
+    if (alreadyAssigned) {
+      Alert.alert('Informasi', 'Guru sudah mendapatkan kelas tersebut.');
+      return;
+    }
+
+    const selectedClass = classes.find(
+      item => String(item.id) === String(teacherClassId)
+    );
+
+    if (!selectedClass) {
+      Alert.alert('Perhatian', 'Kelas tidak ditemukan.');
+      return;
+    }
+
+    try {
+      setSavingTeacherClass(true);
+      Keyboard.dismiss();
+
+      const { error } = await supabase
+        .from('teacher_classes')
+        .insert({
+          teacher_id: selectedTeacher.id,
+          class_id: selectedClass.id
+        });
+
+      if (error) throw error;
+
+      setTeacherClassId('');
+      setShowTeacherClassOptions(false);
+      await fetchTeacherAssignments(selectedTeacher.id);
+
+      Alert.alert('Berhasil', 'Kelas berhasil ditambahkan ke guru.');
+    } catch (error) {
+      Alert.alert('Gagal Menambahkan Kelas', error.message);
+    } finally {
+      setSavingTeacherClass(false);
+    }
+  };
+
+  const deleteTeacherClass = assignment => {
+    const className = getClassName(assignment.class_id);
+
+    Alert.alert(
+      'Hapus Penugasan',
+      `Hapus kelas ${className} dari guru ini?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoadingTeachers(true);
+
+              const { error } = await supabase
+                .from('teacher_classes')
+                .delete()
+                .eq('id', assignment.id);
+
+              if (error) throw error;
+
+              await fetchTeacherAssignments(selectedTeacher.id);
+              Alert.alert('Berhasil', 'Penugasan kelas berhasil dihapus.');
+            } catch (error) {
+              Alert.alert('Gagal Menghapus Penugasan', error.message);
+            } finally {
+              setLoadingTeachers(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   // LOGIN SCREEN
@@ -798,6 +944,177 @@ export default function App() {
           <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
         </ScrollView>
       </KeyboardAvoidingView>
+    );
+  }
+
+  // HALAMAN GURU & KELAS
+  if (screen === 'teachers') {
+    return (
+      <View style={styles.screen}>
+        <StatusBar barStyle="light-content" backgroundColor="#101010" />
+        <ScrollView
+          contentContainerStyle={styles.pageContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <TouchableOpacity onPress={() => {
+            setSelectedTeacher(null);
+            setScreen('dashboard');
+          }}>
+            <Text style={styles.backText}>‹ KEMBALI KE DASHBOARD</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.pageTitle}>GURU & KELAS</Text>
+          <Text style={styles.pageSubtitle}>
+            Pengaturan pembagian kelas untuk setiap guru
+          </Text>
+
+          {!selectedTeacher ? (
+            <>
+              <Text style={styles.sectionTitle}>DAFTAR GURU</Text>
+
+              <TouchableOpacity
+                style={styles.refreshButton}
+                onPress={fetchTeachers}
+              >
+                <Text style={styles.refreshText}>↻ MUAT ULANG GURU</Text>
+              </TouchableOpacity>
+
+              {loadingTeachers ? (
+                <ActivityIndicator color="#D6B45A" size="large" />
+              ) : teachers.length === 0 ? (
+                <Text style={styles.emptyText}>
+                  Belum ada akun guru pada tabel profiles.
+                </Text>
+              ) : (
+                teachers.map(teacher => (
+                  <TouchableOpacity
+                    key={String(teacher.id)}
+                    style={styles.studentCard}
+                    onPress={() => openTeacherDetail(teacher)}
+                  >
+                    <Text style={styles.studentName}>
+                      {teacher.full_name || 'Nama belum diisi'}
+                    </Text>
+                    <Text style={styles.studentInfo}>
+                      Peran: {teacher.role}
+                    </Text>
+                    <Text style={styles.studentInfo}>
+                      Status: {teacher.status || '-'}
+                    </Text>
+                    <Text style={styles.teacherOpenText}>
+                      ATUR KELAS  ›
+                    </Text>
+                  </TouchableOpacity>
+                ))
+              )}
+            </>
+          ) : (
+            <>
+              <TouchableOpacity onPress={() => {
+                setSelectedTeacher(null);
+                setTeacherAssignments([]);
+              }}>
+                <Text style={styles.backText}>
+                  ‹ KEMBALI KE DAFTAR GURU
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.welcomeCard}>
+                <Text style={styles.welcomeTitle}>GURU TERPILIH</Text>
+                <Text style={styles.welcomeName}>
+                  {selectedTeacher.full_name || 'Nama belum diisi'}
+                </Text>
+              </View>
+
+              <Text style={styles.sectionTitle}>TAMBAHKAN KELAS</Text>
+              <Text style={styles.label}>Pilih Kelas</Text>
+
+              <TouchableOpacity
+                style={styles.dropdown}
+                onPress={() => setShowTeacherClassOptions(
+                  !showTeacherClassOptions
+                )}
+              >
+                <Text style={styles.dropdownText}>
+                  {teacherClassId
+                    ? getClassName(teacherClassId)
+                    : 'Pilih kelas untuk guru'}
+                </Text>
+                <Text style={styles.dropdownArrow}>
+                  {showTeacherClassOptions ? '▲' : '▼'}
+                </Text>
+              </TouchableOpacity>
+
+              {showTeacherClassOptions && (
+                <View style={styles.dropdownList}>
+                  {classes.length === 0 ? (
+                    <Text style={styles.noClassText}>
+                      Belum ada kelas.
+                    </Text>
+                  ) : (
+                    classes.map(item => (
+                      <TouchableOpacity
+                        key={String(item.id)}
+                        style={styles.dropdownOption}
+                        onPress={() => {
+                          setTeacherClassId(item.id);
+                          setShowTeacherClassOptions(false);
+                        }}
+                      >
+                        <Text style={styles.dropdownOptionText}>
+                          {item.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={styles.button}
+                onPress={addTeacherClass}
+                disabled={savingTeacherClass}
+              >
+                {savingTeacherClass ? (
+                  <ActivityIndicator color="#101010" />
+                ) : (
+                  <Text style={styles.buttonText}>
+                    TAMBAHKAN KELAS
+                  </Text>
+                )}
+              </TouchableOpacity>
+
+              <Text style={styles.sectionTitle}>KELAS YANG DIAMPU</Text>
+
+              {loadingTeachers ? (
+                <ActivityIndicator color="#D6B45A" size="large" />
+              ) : teacherAssignments.length === 0 ? (
+                <Text style={styles.emptyText}>
+                  Guru ini belum memiliki kelas.
+                </Text>
+              ) : (
+                teacherAssignments.map(item => (
+                  <View style={styles.studentCard} key={String(item.id)}>
+                    <Text style={styles.studentName}>
+                      {getClassName(item.class_id)}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.deleteButton}
+                      onPress={() => deleteTeacherClass(item)}
+                    >
+                      <Text style={styles.actionText}>
+                        HAPUS PENUGASAN
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </>
+          )}
+
+          <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
+        </ScrollView>
+      </View>
     );
   }
 
@@ -1327,6 +1644,15 @@ export default function App() {
             <Text style={styles.menuTitle}>Pengaturan</Text>
             <Text style={styles.menuDescription}>Pengaturan aplikasi</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity style={styles.menuCard}
+            onPress={openTeachers}>
+            <Text style={styles.menuIcon}>♙</Text>
+            <Text style={styles.menuTitle}>Guru & Kelas</Text>
+            <Text style={styles.menuDescription}>
+              Atur kelas yang diampu guru
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
@@ -1551,5 +1877,11 @@ const styles = StyleSheet.create({
     color: '#D6B45A',
     fontSize: 18,
     fontWeight: 'bold'
+  },
+  teacherOpenText: {
+    color: '#D6B45A',
+    fontWeight: 'bold',
+    fontSize: 12,
+    marginTop: 15
   }
 });
