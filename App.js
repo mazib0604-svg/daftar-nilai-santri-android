@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import {
   View,
@@ -6,7 +7,10 @@ import {
   TouchableOpacity,
   StyleSheet,
   StatusBar,
-  Alert
+  Alert,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform
 } from 'react-native';
 
 export default function App() {
@@ -14,56 +18,79 @@ export default function App() {
   const [password, setPassword] = useState('');
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <StatusBar barStyle="light-content" backgroundColor="#101010" />
 
-      <Text style={styles.logo}>DSN</Text>
-      <Text style={styles.title}>DAFTAR NILAI SANTRI</Text>
-      <Text style={styles.subtitle}>Sistem Informasi Penilaian Santri</Text>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.logo}>DSN</Text>
+        <Text style={styles.title}>DAFTAR NILAI SANTRI</Text>
+        <Text style={styles.subtitle}>
+          Sistem Informasi Penilaian Santri
+        </Text>
 
-      <View style={styles.card}>
-        <Text style={styles.heading}>Selamat Datang</Text>
-        <Text style={styles.label}>Email</Text>
+        <View style={styles.card}>
+          <Text style={styles.heading}>Selamat Datang</Text>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Masukkan email"
-          placeholderTextColor="#888"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-        />
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Masukkan email"
+            placeholderTextColor="#888"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
 
-        <Text style={styles.label}>Password</Text>
+          <Text style={styles.label}>Password</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Masukkan password"
+            placeholderTextColor="#888"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+          />
 
-        <TextInput
-          style={styles.input}
-          placeholder="Masukkan password"
-          placeholderTextColor="#888"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-        />
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() =>
+              Alert.alert(
+                'Info',
+                'Login Supabase akan kita hubungkan pada tahap berikutnya.'
+              )
+            }
+          >
+            <Text style={styles.buttonText}>MASUK</Text>
+          </TouchableOpacity>
+        </View>
 
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => Alert.alert('Info', 'Login Supabase akan kita hubungkan pada tahap berikutnya.')}
-        >
-          <Text style={styles.buttonText}>MASUK</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
-    </View>
+        <Text style={styles.footer}>
+          DAFTAR NILAI SANTRI © 2026
+        </Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#101010',
+    backgroundColor: '#101010'
+  },
+  content: {
+    flexGrow: 1,
     justifyContent: 'center',
-    padding: 24
+    padding: 24,
+    paddingVertical: 35
   },
   logo: {
     color: '#D6B45A',
