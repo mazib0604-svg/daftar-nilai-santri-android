@@ -1,25 +1,14 @@
 
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  StatusBar,
-  Alert,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  Keyboard
+  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  StatusBar, Alert, ScrollView, KeyboardAvoidingView,
+  Platform, ActivityIndicator, Keyboard
 } from 'react-native';
-
 import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = 'https://hwbbtmdpvbzxpxbtlhzy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_GVYR-yPgJPEH9RPUznu0_Q_BKxsyMmZ';
-
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 export default function App() {
@@ -31,13 +20,24 @@ export default function App() {
 
   // DATA SANTRI
   const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [loadingClasses, setLoadingClasses] = useState(false);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
-
+  const [showClassOptions, setShowClassOptions] = useState(false);
   const [studentName, setStudentName] = useState('');
   const [studentNumber, setStudentNumber] = useState('');
-  const [classId, setClassId] = useState('');
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [editingStudentId, setEditingStudentId] = useState(null);
+
+  // PENGATURAN
+  const [settingType, setSettingType] = useState('');
+  const [settingItems, setSettingItems] = useState([]);
+  const [settingName, setSettingName] = useState('');
+  const [editingSettingId, setEditingSettingId] = useState(null);
+  const [loadingSettings, setLoadingSettings] = useState(false);
+  const [showSettingForm, setShowSettingForm] = useState(false);
 
   // LOGIN
   const handleLogin = async () => {
@@ -45,18 +45,13 @@ export default function App() {
       Alert.alert('Perhatian', 'Email dan password harus diisi.');
       return;
     }
-
     try {
       setLoading(true);
       Keyboard.dismiss();
-
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password
+        email: email.trim(), password
       });
-
       if (error) throw error;
-
       if (data.user) {
         setUser(data.user);
         setPassword('');
@@ -74,16 +69,13 @@ export default function App() {
     Alert.alert('Keluar Aplikasi', 'Apakah kamu yakin ingin keluar?', [
       { text: 'Batal', style: 'cancel' },
       {
-        text: 'Keluar',
-        style: 'destructive',
+        text: 'Keluar', style: 'destructive',
         onPress: async () => {
           const { error } = await supabase.auth.signOut();
-
           if (error) {
             Alert.alert('Gagal', error.message);
             return;
           }
-
           setUser(null);
           setEmail('');
           setPassword('');
@@ -93,18 +85,30 @@ export default function App() {
     ]);
   };
 
-  // AMBIL DATA SANTRI
+  // KELAS
+  const fetchClasses = async () => {
+    try {
+      setLoadingClasses(true);
+      const { data, error } = await supabase
+        .from('classes').select('id, name').order('name');
+      if (error) throw error;
+      setClasses(data || []);
+    } catch (error) {
+      Alert.alert('Gagal Memuat Kelas', error.message);
+    } finally {
+      setLoadingClasses(false);
+    }
+  };
+
+  // SANTRI
   const fetchStudents = async () => {
     try {
       setLoadingStudents(true);
-
       const { data, error } = await supabase
         .from('students')
         .select('id, name, student_number, class_id, created_at')
-        .order('name', { ascending: true });
-
+        .order('name');
       if (error) throw error;
-
       setStudents(data || []);
     } catch (error) {
       Alert.alert('Gagal Memuat Data', error.message);
@@ -113,48 +117,50 @@ export default function App() {
     }
   };
 
-  // BUKA DATA SANTRI
   const openStudents = () => {
     setScreen('students');
-    setShowForm(false);
+    resetStudentForm();
+    fetchClasses();
     fetchStudents();
   };
 
-  // TAMBAH SANTRI
+  const resetStudentForm = () => {
+    setStudentName('');
+    setStudentNumber('');
+    setSelectedClassId('');
+    setEditingStudentId(null);
+    setShowForm(false);
+    setShowClassOptions(false);
+  };
+
+  const openAddForm = () => {
+    resetStudentForm();
+    setShowForm(true);
+  };
+
   const addStudent = async () => {
-    if (!studentName.trim()) {
-      Alert.alert('Perhatian', 'Nama santri harus diisi.');
+    if (!studentName.trim() || !selectedClassId) {
+      Alert.alert('Perhatian', 'Nama santri dan kelas harus diisi.');
       return;
     }
-
-    if (!classId.trim()) {
-      Alert.alert('Perhatian', 'ID kelas harus diisi.');
-      return;
-    }
-
     try {
       setLoadingStudents(true);
       Keyboard.dismiss();
+      const selectedClass = classes.find(
+        item => String(item.id) === String(selectedClassId)
+      );
+      if (!selectedClass) throw new Error('Kelas tidak ditemukan.');
 
-      const { error } = await supabase
-        .from('students')
-        .insert({
-          name: studentName.trim(),
-          student_number: studentNumber.trim() || null,
-          class_id: classId.trim()
-        });
-
+      const { error } = await supabase.from('students').insert({
+        name: studentName.trim(),
+        student_number: studentNumber.trim() || null,
+        class_id: selectedClass.id
+      });
       if (error) throw error;
 
-      Alert.alert('Berhasil', 'Data santri berhasil ditambahkan.');
-
-      setStudentName('');
-      setStudentNumber('');
-      setClassId('');
-      setShowForm(false);
-
+      resetStudentForm();
       await fetchStudents();
-
+      Alert.alert('Berhasil', 'Data santri berhasil ditambahkan.');
     } catch (error) {
       Alert.alert('Gagal Menambahkan Santri', error.message);
     } finally {
@@ -162,70 +168,234 @@ export default function App() {
     }
   };
 
-  const filteredStudents = students.filter(student =>
-    (student.name || '').toLowerCase().includes(search.toLowerCase()) ||
-    (student.student_number || '').toLowerCase().includes(search.toLowerCase())
-  );
+  const openEditForm = student => {
+    setStudentName(student.name || '');
+    setStudentNumber(student.student_number || '');
+    setSelectedClassId(student.class_id || '');
+    setEditingStudentId(student.id);
+    setShowForm(true);
+  };
 
-  // HALAMAN LOGIN
+  const updateStudent = async () => {
+    if (!studentName.trim() || !selectedClassId) {
+      Alert.alert('Perhatian', 'Nama santri dan kelas harus diisi.');
+      return;
+    }
+    try {
+      setLoadingStudents(true);
+      const selectedClass = classes.find(
+        item => String(item.id) === String(selectedClassId)
+      );
+      if (!selectedClass) throw new Error('Kelas tidak ditemukan.');
+
+      const { error } = await supabase.from('students').update({
+        name: studentName.trim(),
+        student_number: studentNumber.trim() || null,
+        class_id: selectedClass.id
+      }).eq('id', editingStudentId);
+      if (error) throw error;
+
+      resetStudentForm();
+      await fetchStudents();
+      Alert.alert('Berhasil', 'Data santri diperbarui.');
+    } catch (error) {
+      Alert.alert('Gagal Mengubah Data', error.message);
+    } finally {
+      setLoadingStudents(false);
+    }
+  };
+
+  const deleteStudent = student => {
+    Alert.alert('Hapus Data Santri',
+      `Hapus data ${student.name}? Nilai milik santri ini juga akan dihapus.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus', style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoadingStudents(true);
+              const { error: gradeError } = await supabase
+                .from('grades').delete().eq('student_id', student.id);
+              if (gradeError) throw gradeError;
+
+              const { error } = await supabase
+                .from('students').delete().eq('id', student.id);
+              if (error) throw error;
+
+              await fetchStudents();
+              Alert.alert('Berhasil', 'Data santri dihapus.');
+            } catch (error) {
+              Alert.alert('Gagal Menghapus Data', error.message);
+            } finally {
+              setLoadingStudents(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const getClassName = classId => {
+    const found = classes.find(
+      item => String(item.id) === String(classId)
+    );
+    return found ? found.name : '-';
+  };
+
+  const filteredStudents = students.filter(student => {
+    const keyword = search.toLowerCase().trim();
+    return (
+      (student.name || '').toLowerCase().includes(keyword) ||
+      (student.student_number || '').toLowerCase().includes(keyword)
+    );
+  });
+
+  // PENGATURAN MATA PELAJARAN DAN JENIS PENILAIAN
+  const openSettings = () => {
+    setScreen('settings');
+    setSettingType('');
+    setSettingName('');
+    setEditingSettingId(null);
+    setShowSettingForm(false);
+  };
+
+  const fetchSettings = async type => {
+    const table = type === 'subjects' ? 'subjects' : 'assessment_types';
+    try {
+      setLoadingSettings(true);
+      const { data, error } = await supabase
+        .from(table).select('id, name').order('name');
+      if (error) throw error;
+      setSettingItems(data || []);
+    } catch (error) {
+      Alert.alert('Gagal Memuat Data', error.message);
+    } finally {
+      setLoadingSettings(false);
+    }
+  };
+
+  const chooseSetting = type => {
+    setSettingType(type);
+    setSettingName('');
+    setEditingSettingId(null);
+    setShowSettingForm(false);
+    fetchSettings(type);
+  };
+
+  const resetSettingForm = () => {
+    setSettingName('');
+    setEditingSettingId(null);
+    setShowSettingForm(false);
+  };
+
+  const saveSetting = async () => {
+    if (!settingName.trim()) {
+      Alert.alert('Perhatian', 'Nama harus diisi.');
+      return;
+    }
+
+    const table = settingType === 'subjects'
+      ? 'subjects' : 'assessment_types';
+
+    try {
+      setLoadingSettings(true);
+      Keyboard.dismiss();
+
+      let result;
+      if (editingSettingId) {
+        result = await supabase.from(table)
+          .update({ name: settingName.trim() })
+          .eq('id', editingSettingId);
+      } else {
+        result = await supabase.from(table)
+          .insert({ name: settingName.trim() });
+      }
+
+      if (result.error) throw result.error;
+
+      resetSettingForm();
+      await fetchSettings(settingType);
+      Alert.alert('Berhasil',
+        editingSettingId
+          ? 'Data berhasil diperbarui.'
+          : 'Data berhasil ditambahkan.'
+      );
+    } catch (error) {
+      Alert.alert('Gagal Menyimpan', error.message);
+    } finally {
+      setLoadingSettings(false);
+    }
+  };
+
+  const editSetting = item => {
+    setSettingName(item.name);
+    setEditingSettingId(item.id);
+    setShowSettingForm(true);
+  };
+
+  const deleteSetting = item => {
+    const table = settingType === 'subjects'
+      ? 'subjects' : 'assessment_types';
+
+    Alert.alert('Hapus Data',
+      `Apakah kamu yakin ingin menghapus "${item.name}"?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus', style: 'destructive',
+          onPress: async () => {
+            try {
+              setLoadingSettings(true);
+              const { error } = await supabase
+                .from(table).delete().eq('id', item.id);
+              if (error) throw error;
+              await fetchSettings(settingType);
+              Alert.alert('Berhasil', 'Data berhasil dihapus.');
+            } catch (error) {
+              Alert.alert('Gagal Menghapus', error.message);
+            } finally {
+              setLoadingSettings(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  // LOGIN SCREEN
   if (!user) {
     return (
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <KeyboardAvoidingView style={styles.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <StatusBar barStyle="light-content" backgroundColor="#101010" />
-
-        <ScrollView
-          contentContainerStyle={styles.loginContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.logo}>DSN</Text>
+        <ScrollView contentContainerStyle={styles.loginContent}
+          keyboardShouldPersistTaps="handled">
+          <Text style={styles.logo}>DNS</Text>
           <Text style={styles.title}>DAFTAR NILAI SANTRI</Text>
           <Text style={styles.subtitle}>
             Sistem Informasi Penilaian Santri
           </Text>
-
           <View style={styles.card}>
             <Text style={styles.heading}>Selamat Datang</Text>
-
             <Text style={styles.label}>Email</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Masukkan email"
-              placeholderTextColor="#888"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              returnKeyType="next"
-            />
-
+            <TextInput style={styles.input}
+              placeholder="Masukkan email" placeholderTextColor="#888"
+              value={email} onChangeText={setEmail}
+              autoCapitalize="none" keyboardType="email-address"
+              returnKeyType="next" />
             <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Masukkan password"
-              placeholderTextColor="#888"
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-              returnKeyType="done"
-              onSubmitEditing={handleLogin}
-            />
-
-            <TouchableOpacity
-              style={styles.button}
-              onPress={handleLogin}
-              disabled={loading}
-            >
-              {loading
-                ? <ActivityIndicator color="#101010" />
-                : <Text style={styles.buttonText}>MASUK</Text>
-              }
+            <TextInput style={styles.input}
+              placeholder="Masukkan password" placeholderTextColor="#888"
+              secureTextEntry value={password}
+              onChangeText={setPassword} returnKeyType="done"
+              onSubmitEditing={handleLogin} />
+            <TouchableOpacity style={styles.button}
+              onPress={handleLogin} disabled={loading}>
+              {loading ? <ActivityIndicator color="#101010" /> :
+                <Text style={styles.buttonText}>MASUK</Text>}
             </TouchableOpacity>
           </View>
-
           <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -237,116 +407,218 @@ export default function App() {
     return (
       <View style={styles.screen}>
         <StatusBar barStyle="light-content" backgroundColor="#101010" />
-
-        <ScrollView
-          contentContainerStyle={styles.pageContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <TouchableOpacity onPress={() => setScreen('dashboard')}>
-            <Text style={styles.backText}>‹  KEMBALI KE DASHBOARD</Text>
+        <ScrollView contentContainerStyle={styles.pageContent}
+          keyboardShouldPersistTaps="handled">
+          <TouchableOpacity onPress={() => {
+            resetStudentForm(); setScreen('dashboard');
+          }}>
+            <Text style={styles.backText}>‹ KEMBALI KE DASHBOARD</Text>
           </TouchableOpacity>
-
           <Text style={styles.pageTitle}>DATA SANTRI</Text>
-          <Text style={styles.pageSubtitle}>
-            Pengelolaan data santri
-          </Text>
+          <Text style={styles.pageSubtitle}>Pengelolaan data santri</Text>
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => setShowForm(!showForm)}
-          >
+          <TouchableOpacity style={styles.button}
+            onPress={showForm ? resetStudentForm : openAddForm}>
             <Text style={styles.buttonText}>
               {showForm ? 'TUTUP FORM' : '+ TAMBAH SANTRI'}
             </Text>
           </TouchableOpacity>
 
-          {showForm && (
-            <View style={styles.card}>
-              <Text style={styles.heading}>Tambah Santri</Text>
-
-              <Text style={styles.label}>Nama Santri</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Masukkan nama santri"
-                placeholderTextColor="#888"
-                value={studentName}
-                onChangeText={setStudentName}
-              />
-
-              <Text style={styles.label}>Nomor Induk Santri</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Masukkan nomor induk"
-                placeholderTextColor="#888"
-                value={studentNumber}
-                onChangeText={setStudentNumber}
-              />
-
-              <Text style={styles.label}>ID Kelas</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Masukkan ID kelas"
-                placeholderTextColor="#888"
-                value={classId}
-                onChangeText={setClassId}
-                autoCapitalize="none"
-              />
-
-              <TouchableOpacity
-                style={styles.button}
-                onPress={addStudent}
-                disabled={loadingStudents}
-              >
-                {loadingStudents
-                  ? <ActivityIndicator color="#101010" />
-                  : <Text style={styles.buttonText}>SIMPAN SANTRI</Text>
-                }
-              </TouchableOpacity>
-            </View>
-          )}
+          {showForm && <View style={styles.card}>
+            <Text style={styles.heading}>
+              {editingStudentId ? 'Edit Data Santri' : 'Tambah Santri'}
+            </Text>
+            <Text style={styles.label}>Nama Santri</Text>
+            <TextInput style={styles.input}
+              placeholder="Masukkan nama santri"
+              placeholderTextColor="#888" value={studentName}
+              onChangeText={setStudentName} />
+            <Text style={styles.label}>Nomor Induk Santri</Text>
+            <TextInput style={styles.input}
+              placeholder="Masukkan nomor induk"
+              placeholderTextColor="#888" value={studentNumber}
+              onChangeText={setStudentNumber} />
+            <Text style={styles.label}>Pilih Kelas</Text>
+            <TouchableOpacity style={styles.dropdown}
+              onPress={() => setShowClassOptions(!showClassOptions)}
+              disabled={loadingClasses}>
+              <Text style={styles.dropdownText}>
+                {loadingClasses ? 'Memuat kelas...' :
+                  selectedClassId ? getClassName(selectedClassId) :
+                    'Pilih kelas santri'}
+              </Text>
+              <Text style={styles.dropdownArrow}>
+                {showClassOptions ? '▲' : '▼'}
+              </Text>
+            </TouchableOpacity>
+            {showClassOptions && <View style={styles.dropdownList}>
+              {classes.length === 0 ?
+                <Text style={styles.noClassText}>Belum ada kelas.</Text> :
+                classes.map(item => (
+                  <TouchableOpacity key={String(item.id)}
+                    style={styles.dropdownOption}
+                    onPress={() => {
+                      setSelectedClassId(item.id);
+                      setShowClassOptions(false);
+                    }}>
+                    <Text style={styles.dropdownOptionText}>{item.name}</Text>
+                    {String(selectedClassId) === String(item.id) &&
+                      <Text style={styles.selectedMark}>✓</Text>}
+                  </TouchableOpacity>
+                ))}
+            </View>}
+            <TouchableOpacity style={styles.button}
+              onPress={editingStudentId ? updateStudent : addStudent}
+              disabled={loadingStudents || loadingClasses}>
+              {loadingStudents ? <ActivityIndicator color="#101010" /> :
+                <Text style={styles.buttonText}>
+                  {editingStudentId ? 'SIMPAN PERUBAHAN' : 'SIMPAN SANTRI'}
+                </Text>}
+            </TouchableOpacity>
+            {editingStudentId && <TouchableOpacity
+              style={styles.cancelButton} onPress={resetStudentForm}>
+              <Text style={styles.cancelButtonText}>BATAL EDIT</Text>
+            </TouchableOpacity>}
+          </View>}
 
           <Text style={styles.sectionTitle}>DAFTAR SANTRI</Text>
-
-          <TextInput
-            style={styles.input}
+          <TextInput style={styles.input}
             placeholder="Cari nama atau nomor induk..."
-            placeholderTextColor="#888"
-            value={search}
-            onChangeText={setSearch}
-          />
-
-          <TouchableOpacity
-            style={styles.refreshButton}
-            onPress={fetchStudents}
-          >
-            <Text style={styles.refreshText}>↻  MUAT ULANG DATA</Text>
+            placeholderTextColor="#888" value={search}
+            onChangeText={setSearch} />
+          <TouchableOpacity style={styles.refreshButton}
+            onPress={() => { fetchClasses(); fetchStudents(); }}>
+            <Text style={styles.refreshText}>↻ MUAT ULANG DATA</Text>
           </TouchableOpacity>
 
-          {loadingStudents && students.length === 0 ? (
-            <ActivityIndicator color="#D6B45A" size="large" />
-          ) : filteredStudents.length === 0 ? (
-            <Text style={styles.emptyText}>
-              Belum ada data santri.
+          {loadingStudents && students.length === 0 ?
+            <ActivityIndicator color="#D6B45A" size="large" /> :
+            filteredStudents.length === 0 ?
+              <Text style={styles.emptyText}>
+                {search ? 'Santri tidak ditemukan.' : 'Belum ada data santri.'}
+              </Text> :
+              filteredStudents.map(student => (
+                <View style={styles.studentCard} key={student.id}>
+                  <Text style={styles.studentName}>{student.name}</Text>
+                  <Text style={styles.studentInfo}>
+                    NIS: {student.student_number || '-'}
+                  </Text>
+                  <Text style={styles.studentInfo}>
+                    Kelas: {getClassName(student.class_id)}
+                  </Text>
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity style={styles.editButton}
+                      onPress={() => openEditForm(student)}>
+                      <Text style={styles.actionText}>EDIT</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.deleteButton}
+                      onPress={() => deleteStudent(student)}>
+                      <Text style={styles.actionText}>HAPUS</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+          <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // HALAMAN PENGATURAN
+  if (screen === 'settings') {
+    return (
+      <View style={styles.screen}>
+        <StatusBar barStyle="light-content" backgroundColor="#101010" />
+        <ScrollView contentContainerStyle={styles.pageContent}
+          keyboardShouldPersistTaps="handled">
+          <TouchableOpacity onPress={() => setScreen('dashboard')}>
+            <Text style={styles.backText}>‹ KEMBALI KE DASHBOARD</Text>
+          </TouchableOpacity>
+          <Text style={styles.pageTitle}>PENGATURAN</Text>
+          <Text style={styles.pageSubtitle}>
+            Kelola data pendukung penilaian
+          </Text>
+
+          {!settingType ? <>
+            <TouchableOpacity style={styles.settingCard}
+              onPress={() => chooseSetting('subjects')}>
+              <Text style={styles.menuIcon}>▤</Text>
+              <Text style={styles.menuTitle}>MATA PELAJARAN</Text>
+              <Text style={styles.menuDescription}>
+                Tambah dan kelola daftar mata pelajaran
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.settingCard}
+              onPress={() => chooseSetting('assessment_types')}>
+              <Text style={styles.menuIcon}>✎</Text>
+              <Text style={styles.menuTitle}>JENIS PENILAIAN</Text>
+              <Text style={styles.menuDescription}>
+                Tambah dan kelola jenis penilaian
+              </Text>
+            </TouchableOpacity>
+          </> : <>
+            <TouchableOpacity onPress={() => {
+              setSettingType('');
+              resetSettingForm();
+            }}>
+              <Text style={styles.backText}>‹ PILIH PENGATURAN LAIN</Text>
+            </TouchableOpacity>
+            <Text style={styles.sectionTitle}>
+              {settingType === 'subjects'
+                ? 'DAFTAR MATA PELAJARAN' : 'DAFTAR JENIS PENILAIAN'}
             </Text>
-          ) : (
-            filteredStudents.map((student) => (
-              <View style={styles.studentCard} key={student.id}>
-                <Text style={styles.studentName}>
-                  {student.name}
-                </Text>
+            <TouchableOpacity style={styles.button}
+              onPress={() => {
+                setSettingName('');
+                setEditingSettingId(null);
+                setShowSettingForm(!showSettingForm);
+              }}>
+              <Text style={styles.buttonText}>
+                {showSettingForm ? 'TUTUP FORM' : '+ TAMBAH DATA'}
+              </Text>
+            </TouchableOpacity>
 
-                <Text style={styles.studentInfo}>
-                  NIS: {student.student_number || '-'}
-                </Text>
+            {showSettingForm && <View style={styles.card}>
+              <Text style={styles.heading}>
+                {editingSettingId ? 'Edit Data' : 'Tambah Data Baru'}
+              </Text>
+              <Text style={styles.label}>Nama</Text>
+              <TextInput style={styles.input}
+                placeholder="Masukkan nama"
+                placeholderTextColor="#888"
+                value={settingName} onChangeText={setSettingName} />
+              <TouchableOpacity style={styles.button}
+                onPress={saveSetting} disabled={loadingSettings}>
+                {loadingSettings ?
+                  <ActivityIndicator color="#101010" /> :
+                  <Text style={styles.buttonText}>SIMPAN</Text>}
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.cancelButton}
+                onPress={resetSettingForm}>
+                <Text style={styles.cancelButtonText}>BATAL</Text>
+              </TouchableOpacity>
+            </View>}
 
-                <Text style={styles.studentInfo}>
-                  ID Kelas: {student.class_id}
-                </Text>
-              </View>
-            ))
-          )}
-
+            {loadingSettings && settingItems.length === 0 ?
+              <ActivityIndicator color="#D6B45A" size="large" /> :
+              settingItems.length === 0 ?
+                <Text style={styles.emptyText}>Belum ada data.</Text> :
+                settingItems.map(item => (
+                  <View style={styles.studentCard} key={item.id}>
+                    <Text style={styles.studentName}>{item.name}</Text>
+                    <View style={styles.actionRow}>
+                      <TouchableOpacity style={styles.editButton}
+                        onPress={() => editSetting(item)}>
+                        <Text style={styles.actionText}>EDIT</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.deleteButton}
+                        onPress={() => deleteSetting(item)}>
+                        <Text style={styles.actionText}>HAPUS</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+          </>}
           <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
         </ScrollView>
       </View>
@@ -357,325 +629,203 @@ export default function App() {
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#101010" />
-
       <ScrollView contentContainerStyle={styles.pageContent}>
         <View style={styles.header}>
           <View>
-            <Text style={styles.logoSmall}>DSN</Text>
+            <Text style={styles.logoSmall}>DNS</Text>
             <Text style={styles.dashboardTitle}>DAFTAR NILAI SANTRI</Text>
             <Text style={styles.dashboardSubtitle}>
               Sistem Informasi Penilaian Santri
             </Text>
           </View>
-
           <TouchableOpacity onPress={handleLogout}>
             <Text style={styles.logoutText}>KELUAR</Text>
           </TouchableOpacity>
         </View>
-
         <View style={styles.welcomeCard}>
           <Text style={styles.welcomeTitle}>Selamat Datang</Text>
           <Text style={styles.welcomeName}>Pengguna</Text>
           <Text style={styles.welcomeEmail}>{user.email}</Text>
         </View>
-
         <Text style={styles.sectionTitle}>MENU UTAMA</Text>
-
         <View style={styles.menuGrid}>
-          <TouchableOpacity
-            style={styles.menuCard}
-            onPress={openStudents}
-          >
+          <TouchableOpacity style={styles.menuCard}
+            onPress={openStudents}>
             <Text style={styles.menuIcon}>♟</Text>
             <Text style={styles.menuTitle}>Data Santri</Text>
             <Text style={styles.menuDescription}>Kelola data santri</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuCard}
-            onPress={() => Alert.alert('Input Nilai', 'Akan kita buat berikutnya.')}
-          >
+          <TouchableOpacity style={styles.menuCard}
+            onPress={() => Alert.alert('Input Nilai',
+              'Akan kita buat pada tahap berikutnya.')}>
             <Text style={styles.menuIcon}>✎</Text>
             <Text style={styles.menuTitle}>Input Nilai</Text>
             <Text style={styles.menuDescription}>Masukkan nilai santri</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuCard}
-            onPress={() => Alert.alert('Rekap Nilai', 'Akan kita buat berikutnya.')}
-          >
+          <TouchableOpacity style={styles.menuCard}
+            onPress={() => Alert.alert('Rekap Nilai',
+              'Akan kita buat pada tahap berikutnya.')}>
             <Text style={styles.menuIcon}>▤</Text>
             <Text style={styles.menuTitle}>Rekap Nilai</Text>
             <Text style={styles.menuDescription}>Lihat hasil penilaian</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuCard}
-            onPress={() => Alert.alert('Pengaturan', 'Akan kita buat berikutnya.')}
-          >
+          <TouchableOpacity style={styles.menuCard}
+            onPress={openSettings}>
             <Text style={styles.menuIcon}>⚙</Text>
             <Text style={styles.menuTitle}>Pengaturan</Text>
             <Text style={styles.menuDescription}>Pengaturan aplikasi</Text>
           </TouchableOpacity>
         </View>
-
         <Text style={styles.footer}>DAFTAR NILAI SANTRI © 2026</Text>
       </ScrollView>
     </View>
   );
 }
 
+// STYLE
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#101010'
-  },
-
+  screen: { flex: 1, backgroundColor: '#101010' },
   loginContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-    paddingVertical: 35
+    flexGrow: 1, justifyContent: 'center',
+    padding: 24, paddingVertical: 35
   },
-
-  pageContent: {
-    flexGrow: 1,
-    padding: 22,
-    paddingTop: 35
-  },
-
+  pageContent: { flexGrow: 1, padding: 22, paddingTop: 35 },
   logo: {
-    color: '#D6B45A',
-    fontSize: 38,
-    fontWeight: 'bold',
-    textAlign: 'center'
+    color: '#D6B45A', fontSize: 38,
+    fontWeight: 'bold', textAlign: 'center'
   },
-
   title: {
-    color: '#D6B45A',
-    fontSize: 20,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginTop: 10
+    color: '#D6B45A', fontSize: 20,
+    fontWeight: 'bold', textAlign: 'center', marginTop: 10
   },
-
   subtitle: {
-    color: '#aaa',
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 35
+    color: '#aaa', textAlign: 'center',
+    marginTop: 8, marginBottom: 35
   },
-
   card: {
-    backgroundColor: '#1c1c1c',
-    padding: 20,
-    borderRadius: 15,
-    marginTop: 20,
-    marginBottom: 20
+    backgroundColor: '#1c1c1c', padding: 20,
+    borderRadius: 15, marginTop: 20, marginBottom: 20
   },
-
   heading: {
-    color: '#fff',
-    fontSize: 19,
-    fontWeight: 'bold',
-    marginBottom: 20
+    color: '#fff', fontSize: 19,
+    fontWeight: 'bold', marginBottom: 20
   },
-
-  label: {
-    color: '#D6B45A',
-    marginBottom: 8
-  },
-
+  label: { color: '#D6B45A', marginBottom: 8 },
   input: {
-    backgroundColor: '#292929',
-    color: '#fff',
-    padding: 14,
-    borderRadius: 8,
-    marginBottom: 16
+    backgroundColor: '#292929', color: '#fff',
+    padding: 14, borderRadius: 8, marginBottom: 16
   },
-
   button: {
-    backgroundColor: '#D6B45A',
-    padding: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 10,
-    marginBottom: 20
+    backgroundColor: '#D6B45A', padding: 15,
+    borderRadius: 8, alignItems: 'center',
+    marginTop: 10, marginBottom: 20
   },
-
-  buttonText: {
-    color: '#101010',
-    fontWeight: 'bold'
+  buttonText: { color: '#101010', fontWeight: 'bold' },
+  disabledButton: { opacity: 0.6 },
+  dropdown: {
+    backgroundColor: '#292929', padding: 15,
+    borderRadius: 8, marginBottom: 12,
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', borderWidth: 1, borderColor: '#444'
   },
-
-  logoSmall: {
-    color: '#D6B45A',
-    fontSize: 30,
-    fontWeight: 'bold'
+  dropdownText: { color: '#fff', fontSize: 14, flex: 1 },
+  dropdownArrow: { color: '#D6B45A', fontSize: 12, marginLeft: 10 },
+  dropdownList: {
+    backgroundColor: '#242424', borderRadius: 8,
+    borderWidth: 1, borderColor: '#444',
+    marginBottom: 15, overflow: 'hidden'
   },
-
+  dropdownOption: {
+    padding: 14, borderBottomWidth: 1,
+    borderBottomColor: '#3a3a3a',
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  dropdownOptionText: { color: '#fff', fontSize: 14 },
+  selectedMark: { color: '#D6B45A', fontWeight: 'bold', fontSize: 17 },
+  noClassText: { color: '#aaa', padding: 15, fontSize: 12 },
+  logoSmall: { color: '#D6B45A', fontSize: 30, fontWeight: 'bold' },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 28
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginBottom: 28
   },
-
   dashboardTitle: {
-    color: '#D6B45A',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginTop: 5
+    color: '#D6B45A', fontSize: 16,
+    fontWeight: 'bold', marginTop: 5
   },
-
-  dashboardSubtitle: {
-    color: '#aaa',
-    fontSize: 11,
-    marginTop: 5
-  },
-
+  dashboardSubtitle: { color: '#aaa', fontSize: 11, marginTop: 5 },
   logoutText: {
-    color: '#D6B45A',
-    fontWeight: 'bold',
-    borderWidth: 1,
-    borderColor: '#D6B45A',
-    padding: 10,
-    borderRadius: 8
+    color: '#D6B45A', fontWeight: 'bold',
+    borderWidth: 1, borderColor: '#D6B45A',
+    padding: 10, borderRadius: 8
   },
-
   welcomeCard: {
-    backgroundColor: '#1c1c1c',
-    padding: 20,
-    borderRadius: 14,
-    marginBottom: 30,
-    borderLeftWidth: 3,
-    borderLeftColor: '#D6B45A'
+    backgroundColor: '#1c1c1c', padding: 20,
+    borderRadius: 14, marginBottom: 30,
+    borderLeftWidth: 3, borderLeftColor: '#D6B45A'
   },
-
-  welcomeTitle: {
-    color: '#aaa'
-  },
-
+  welcomeTitle: { color: '#aaa' },
   welcomeName: {
-    color: '#D6B45A',
-    fontSize: 21,
-    fontWeight: 'bold',
-    marginTop: 7
+    color: '#D6B45A', fontSize: 21,
+    fontWeight: 'bold', marginTop: 7
   },
-
-  welcomeEmail: {
-    color: '#bbb',
-    fontSize: 12,
-    marginTop: 6
-  },
-
+  welcomeEmail: { color: '#bbb', fontSize: 12, marginTop: 6 },
   sectionTitle: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginTop: 20,
-    marginBottom: 15
+    color: '#fff', fontSize: 16,
+    fontWeight: 'bold', marginTop: 20, marginBottom: 15
   },
-
   menuGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'space-between'
   },
-
   menuCard: {
-    backgroundColor: '#242424',
-    width: '48%',
-    minHeight: 145,
-    borderRadius: 13,
-    padding: 16,
-    marginBottom: 14,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#333'
+    backgroundColor: '#242424', width: '48%',
+    minHeight: 145, borderRadius: 13, padding: 16,
+    marginBottom: 14, justifyContent: 'center',
+    borderWidth: 1, borderColor: '#333'
   },
-
-  menuIcon: {
-    color: '#D6B45A',
-    fontSize: 29,
-    marginBottom: 12
+  settingCard: {
+    backgroundColor: '#242424', padding: 20,
+    borderRadius: 13, marginBottom: 15,
+    borderWidth: 1, borderColor: '#333'
   },
-
-  menuTitle: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: 'bold'
-  },
-
-  menuDescription: {
-    color: '#aaa',
-    fontSize: 11,
-    marginTop: 6
-  },
-
-  backText: {
-    color: '#D6B45A',
-    fontWeight: 'bold',
-    marginBottom: 25
-  },
-
-  pageTitle: {
-    color: '#D6B45A',
-    fontSize: 25,
-    fontWeight: 'bold'
-  },
-
-  pageSubtitle: {
-    color: '#aaa',
-    marginTop: 7,
-    marginBottom: 20
-  },
-
-  refreshButton: {
-    alignSelf: 'flex-end',
-    padding: 10,
-    marginBottom: 12
-  },
-
-  refreshText: {
-    color: '#D6B45A',
-    fontSize: 12,
-    fontWeight: 'bold'
-  },
-
+  menuIcon: { color: '#D6B45A', fontSize: 29, marginBottom: 12 },
+  menuTitle: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
+  menuDescription: { color: '#aaa', fontSize: 11, marginTop: 6 },
+  backText: { color: '#D6B45A', fontWeight: 'bold', marginBottom: 25 },
+  pageTitle: { color: '#D6B45A', fontSize: 25, fontWeight: 'bold' },
+  pageSubtitle: { color: '#aaa', marginTop: 7, marginBottom: 20 },
+  refreshButton: { alignSelf: 'flex-end', padding: 10, marginBottom: 12 },
+  refreshText: { color: '#D6B45A', fontSize: 12, fontWeight: 'bold' },
   studentCard: {
-    backgroundColor: '#242424',
-    padding: 16,
-    borderRadius: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#333'
+    backgroundColor: '#242424', padding: 16,
+    borderRadius: 10, marginBottom: 10,
+    borderWidth: 1, borderColor: '#333'
   },
-
   studentName: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 7
+    color: '#fff', fontSize: 16,
+    fontWeight: 'bold', marginBottom: 7
   },
-
-  studentInfo: {
-    color: '#aaa',
-    fontSize: 12,
-    marginTop: 3
+  studentInfo: { color: '#aaa', fontSize: 12, marginTop: 3 },
+  actionRow: { flexDirection: 'row', marginTop: 15, gap: 10 },
+  editButton: {
+    flex: 1, backgroundColor: '#D6B45A',
+    padding: 11, borderRadius: 7, alignItems: 'center'
   },
-
-  emptyText: {
-    color: '#aaa',
-    textAlign: 'center',
-    marginTop: 25
+  deleteButton: {
+    flex: 1, backgroundColor: '#8B3030',
+    padding: 11, borderRadius: 7, alignItems: 'center'
   },
-
+  actionText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
+  cancelButton: {
+    padding: 12, borderRadius: 8,
+    borderWidth: 1, borderColor: '#777',
+    alignItems: 'center', marginBottom: 10
+  },
+  cancelButtonText: { color: '#ccc', fontWeight: 'bold' },
+  emptyText: { color: '#aaa', textAlign: 'center', marginTop: 25 },
   footer: {
-    color: '#777',
-    textAlign: 'center',
-    marginTop: 35,
-    marginBottom: 15,
-    fontSize: 11
+    color: '#777', textAlign: 'center',
+    marginTop: 35, marginBottom: 15, fontSize: 11
   }
 });
