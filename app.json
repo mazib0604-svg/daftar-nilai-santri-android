@@ -5,7 +5,7 @@
     "slug": "daftar-nilai-santri-android",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/Icon-new.png",
+    "icon": "./assets/iconnew.png",
     "android": {
       "package": "id.ib.daftar.nilaisantri"
     },
