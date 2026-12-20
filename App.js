@@ -146,6 +146,7 @@ useEffect(() => {
   const [showAddClassForm, setShowAddClassForm] = useState(false);
   const [newClassName, setNewClassName] = useState('');
   const [savingClass, setSavingClass] = useState(false);
+  const [showClassManagement, setShowClassManagement] = useState(false);
 
   // PENGATURAN
   const [settingType, setSettingType] = useState('');
@@ -1432,92 +1433,105 @@ if (!user) {
           </Text>
 
           {!settingType ? <>
-            <TouchableOpacity style={styles.settingCard}
-              onPress={() => chooseSetting('subjects')}>
-              <Text style={styles.menuIcon}>▤</Text>
-              <Text style={styles.menuTitle}>MATA PELAJARAN</Text>
-              <Text style={styles.menuDescription}>
-                Tambah dan kelola daftar mata pelajaran
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.settingCard}
-              onPress={() => chooseSetting('assessment_types')}>
-              <Text style={styles.menuIcon}>✎</Text>
-              <Text style={styles.menuTitle}>JENIS PENILAIAN</Text>
-              <Text style={styles.menuDescription}>
-                Tambah dan kelola jenis penilaian
-              </Text>
-            </TouchableOpacity>
-                <TouchableOpacity
-  style={styles.settingCard}
-  onPress={fetchClasses}
->
-  <Text style={styles.menuIcon}>▦</Text>
-  <Text style={styles.menuTitle}>PENGELOLAAN KELAS</Text>
-  <Text style={styles.menuDescription}>
-    Tambah dan lihat daftar kelas yang tersedia
-  </Text>
-</TouchableOpacity>
-
-<View style={styles.card}>
-  <Text style={styles.heading}>PENGELOLAAN KELAS</Text>
-
   <TouchableOpacity
-    style={styles.button}
-    onPress={() => setShowAddClassForm(!showAddClassForm)}
+    style={styles.settingCard}
+    onPress={() => chooseSetting('subjects')}
   >
-    <Text style={styles.buttonText}>
-      {showAddClassForm ? 'TUTUP FORM KELAS' : '+ TAMBAH KELAS'}
+    <Text style={styles.menuIcon}>▤</Text>
+    <Text style={styles.menuTitle}>MATA PELAJARAN</Text>
+    <Text style={styles.menuDescription}>
+      Tambah dan kelola daftar mata pelajaran
     </Text>
   </TouchableOpacity>
 
-  {showAddClassForm && (
-    <>
-      <Text style={styles.label}>Nama Kelas Baru</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Contoh: Kelas 1"
-        placeholderTextColor="#888"
-        value={newClassName}
-        onChangeText={setNewClassName}
-      />
+  <TouchableOpacity
+    style={styles.settingCard}
+    onPress={() => chooseSetting('assessment_types')}
+  >
+    <Text style={styles.menuIcon}>✎</Text>
+    <Text style={styles.menuTitle}>JENIS PENILAIAN</Text>
+    <Text style={styles.menuDescription}>
+      Tambah dan kelola jenis penilaian
+    </Text>
+  </TouchableOpacity>
+
+  {/* MENU PENGELOLAAN KELAS */}
+  <TouchableOpacity
+    style={styles.settingCard}
+    onPress={() => {
+      setShowClassManagement(!showClassManagement);
+      if (!showClassManagement) fetchClasses();
+    }}
+  >
+    <Text style={styles.menuIcon}>▦</Text>
+    <Text style={styles.menuTitle}>PENGELOLAAN KELAS</Text>
+    <Text style={styles.menuDescription}>
+      Tambah dan lihat daftar kelas yang tersedia
+    </Text>
+  </TouchableOpacity>
+
+  {/* ISI PENGELOLAAN KELAS */}
+  {showClassManagement && (
+    <View style={styles.card}>
+      <Text style={styles.heading}>PENGELOLAAN KELAS</Text>
 
       <TouchableOpacity
         style={styles.button}
-        onPress={addClass}
-        disabled={savingClass}
+        onPress={() => setShowAddClassForm(!showAddClassForm)}
       >
-        {savingClass ? (
-          <ActivityIndicator color="#101010" />
-        ) : (
-          <Text style={styles.buttonText}>SIMPAN KELAS</Text>
-        )}
+        <Text style={styles.buttonText}>
+          {showAddClassForm ? 'TUTUP FORM KELAS' : '+ TAMBAH KELAS'}
+        </Text>
       </TouchableOpacity>
-    </>
+
+      {showAddClassForm && (
+        <>
+          <Text style={styles.label}>Nama Kelas Baru</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Contoh: Kelas 1"
+            placeholderTextColor="#888"
+            value={newClassName}
+            onChangeText={setNewClassName}
+          />
+
+          <TouchableOpacity
+            style={styles.button}
+            onPress={addClass}
+            disabled={savingClass}
+          >
+            {savingClass ? (
+              <ActivityIndicator color="#101010" />
+            ) : (
+              <Text style={styles.buttonText}>SIMPAN KELAS</Text>
+            )}
+          </TouchableOpacity>
+        </>
+      )}
+
+      <Text style={styles.sectionTitle}>DAFTAR KELAS</Text>
+
+      {loadingClasses ? (
+        <ActivityIndicator color="#D6B45A" />
+      ) : classes.length === 0 ? (
+        <Text style={styles.emptyText}>Belum ada kelas.</Text>
+      ) : (
+        classes.map(item => (
+          <View style={styles.studentCard} key={String(item.id)}>
+            <Text style={styles.studentName}>{item.name}</Text>
+          </View>
+        ))
+      )}
+
+      <TouchableOpacity
+        style={styles.refreshButton}
+        onPress={fetchClasses}
+      >
+        <Text style={styles.refreshText}>↻ MUAT ULANG KELAS</Text>
+      </TouchableOpacity>
+    </View>
   )}
-
-  <Text style={styles.sectionTitle}>DAFTAR KELAS</Text>
-
-  {loadingClasses ? (
-    <ActivityIndicator color="#D6B45A" />
-  ) : classes.length === 0 ? (
-    <Text style={styles.emptyText}>Belum ada kelas.</Text>
-  ) : (
-    classes.map(item => (
-      <View style={styles.studentCard} key={String(item.id)}>
-        <Text style={styles.studentName}>{item.name}</Text>
-      </View>
-    ))
-  )}
-
-  <TouchableOpacity
-    style={styles.refreshButton}
-    onPress={fetchClasses}
-  >
-    <Text style={styles.refreshText}>↻ MUAT ULANG KELAS</Text>
-  </TouchableOpacity>
-</View>
-          </> : <>
+</> : <>
             <TouchableOpacity onPress={() => {
               setSettingType('');
               resetSettingForm();
